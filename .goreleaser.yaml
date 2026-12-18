@@ -1,0 +1,70 @@
+version: 2
+
+project_name: piv-vault
+
+before:
+  hooks:
+    - sh -c 'mkdir -p .completions && go run ./cmd/piv-vault completion bash > .completions/piv-vault.bash && go run ./cmd/piv-vault completion zsh > .completions/_piv-vault && go run ./cmd/piv-vault completion fish > .completions/piv-vault.fish'
+
+builds:
+  - id: piv-vault
+    main: ./cmd/piv-vault
+    binary: piv-vault
+    flags: [-trimpath]
+    ldflags: [-s -w -X main.version={{ .Tag }} -X main.commit={{ .ShortCommit }}]
+    env: [CGO_ENABLED=0]
+    goos: [linux, windows, darwin]
+    goarch: [arm64, amd64]
+
+archives:
+  - formats: [tar.gz]
+    files:
+      - LICENSE
+      - README.md
+      - src: .completions/*
+        dst: completions
+        strip_parent: true
+    name_template: >-
+      {{ .ProjectName }}_{{ title .Os }}_{{- if eq .Arch "amd64" }}x86_64{{- else }}{{ .Arch }}{{ end }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+nfpms:
+  - &package
+    id: deb
+    ids: [piv-vault]
+    package_name: piv-vault
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    maintainer: Christopher Lillthors <2980023+christopherL91@users.noreply.github.com>
+    vendor: smartcard-go
+    homepage: https://github.com/smartcard-go/piv-vault
+    description: Hardware-backed Ansible Vault and .env secret unlocker using PIV smartcards.
+    license: MIT
+    section: utils
+    formats: [deb]
+    dependencies: [libpcsclite1]
+    recommends: [pcscd]
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/piv-vault/LICENSE
+        type: license
+      - src: .completions/piv-vault.bash
+        dst: /usr/share/bash-completion/completions/piv-vault
+      - src: .completions/_piv-vault
+        dst: /usr/share/zsh/vendor-completions/_piv-vault
+      - src: .completions/piv-vault.fish
+        dst: /usr/share/fish/vendor_completions.d/piv-vault.fish
+  - <<: *package
+    id: rpm
+    formats: [rpm]
+    dependencies: [pcsc-lite-libs]
+    recommends: [pcsc-lite]
+
+changelog:
+  use: github-native
+
+release:
+  github:
+    owner: smartcard-go
+    name: piv-vault
